@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/sv
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import NoteSuggestions from './NoteSuggestions.svelte';
 import type { GraphProposal } from '../graph/proposals';
+import { ragConfig } from '../stores/rag';
 
 const base = { dedupeKey: 'k', status: 'pending' as const, confidence: 0.9, description: 'd', createdAt: 1 };
 const proposals: GraphProposal[] = [
@@ -16,6 +17,9 @@ let calls: Array<{ url: string; body?: unknown }>;
 let serverProposals: GraphProposal[];
 
 beforeEach(() => {
+  try {
+    localStorage.removeItem?.('markdown-notes:note-suggestions-collapsed');
+  } catch {}
   calls = [];
   serverProposals = [...proposals];
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
@@ -76,5 +80,21 @@ describe('NoteSuggestions', () => {
     await screen.findByText('Dave');
     await view.rerender({ noteId: 'n1', refreshKey: 'run-2' });
     await waitFor(() => expect(calls.filter((c) => c.url.startsWith('/api/graph/proposals?'))).toHaveLength(2));
+  });
+
+  it('shows the active model label and toggles suggestions collapsed/expanded', async () => {
+    ragConfig.update((c) => ({ ...c, model: 'test-model-8b' }));
+    render(NoteSuggestions, { noteId: 'n1' });
+
+    expect(await screen.findByText(/test-model-8b · 2 suggestions for this note/i)).toBeInTheDocument();
+    expect(screen.getByText('Dave')).toBeInTheDocument();
+
+    const toggle = screen.getByRole('button', { name: 'Hide' });
+    await fireEvent.click(toggle);
+    expect(screen.queryByText('Dave')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Show' })).toHaveAttribute('aria-expanded', 'false');
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Show' }));
+    expect(screen.getByText('Dave')).toBeInTheDocument();
   });
 });

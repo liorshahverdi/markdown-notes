@@ -24,6 +24,7 @@ export function _setSelectedFolderIdStore(store: typeof import('./folders').sele
 
 export const notes = writable<NoteRecord[]>([]);
 export const selectedNoteId = writable<string | null>(null);
+export const externalNote = writable<NoteRecord | null>(null);
 export const searchText = writable<string>('');
 export const sharedNotes = writable<NoteRecord[]>([]);
 export const viewingShared = writable<boolean>(false);
@@ -94,16 +95,38 @@ export const filteredSharedNotes = derived(
 );
 
 export const selectedNote = derived(
-  [notes, sharedNotes, selectedNoteId],
-  ([$notes, $sharedNotes, $selectedNoteId]) => {
+  [notes, sharedNotes, externalNote, selectedNoteId],
+  ([$notes, $sharedNotes, $externalNote, $selectedNoteId]) => {
     if ($selectedNoteId == null) return null;
     return (
       $notes.find((n) => n.id === $selectedNoteId) ??
       $sharedNotes.find((n) => n.id === $selectedNoteId) ??
-      null
+      ($externalNote?.id === $selectedNoteId ? $externalNote : null)
     );
   }
 );
+
+/**
+ * Select a note by ID, falling back to fetching it from `/api/notes?id=...`
+ * when it is not in the sidebar list (e.g. synced Engram memory citations).
+ */
+export async function openNoteById(id: string): Promise<void> {
+  selectedNoteId.set(id);
+  const inLocal =
+    get(notes).some((n) => n.id === id) || get(sharedNotes).some((n) => n.id === id);
+  if (inLocal) return;
+
+  try {
+    const res = await fetch(`/api/notes?id=${encodeURIComponent(id)}`);
+    if (!res.ok) return;
+    const data = await res.json();
+    if (data?.note && get(selectedNoteId) === id) {
+      externalNote.set(data.note);
+    }
+  } catch {
+    // Best-effort citation lookup
+  }
+}
 
 function generateUniqueTitle(existingNotes: NoteRecord[]): string {
   const base = 'Untitled';

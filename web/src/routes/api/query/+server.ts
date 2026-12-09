@@ -20,7 +20,10 @@ const DEFAULT_MODEL = DEFAULT_LLAMACPP_MODEL;
 const DEFAULT_USER_ID = 'user-1';
 const INSUFFICIENT_EVIDENCE_RESPONSE = 'I do not have enough evidence in your notes or graph to answer that directly.';
 const SEARCHING_MEMORY_STATUS = 'Searching your notes and graph…\n\n';
-const OLLAMA_REASONING_STATUS = 'I found relevant notes. Asking Laguna XS 2.1 to reason over them…\n\n';
+function reasoningStatus(): string {
+  const model = process.env.LLAMACPP_MODEL || DEFAULT_LLAMACPP_MODEL;
+  return `I found relevant notes. Asking ${model} to reason over them…\n\n`;
+}
 
 /** Materialized graph (base + enrichment overlay); falls back to the regex snapshot on failure. */
 function loadMaterializedGraph(userId: string, notes: NoteRecord[], folders: FolderRecord[]): GraphMemorySource | undefined {
@@ -172,7 +175,7 @@ function streamNoteGraphResponse(input: {
               return;
             }
 
-            send({ type: 'token', token: OLLAMA_REASONING_STATUS });
+            send({ type: 'token', token: reasoningStatus() });
             const config = { ollamaUrl: input.resolvedOllamaUrl, model: input.model || DEFAULT_MODEL, topK: DEFAULT_TOP_K };
             let tokenCount = 0;
             for await (const token of queryOllama(queryContext.messages, config, signal)) {
@@ -329,7 +332,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
             }
           };
           const clientCitations = sanitizeCitationsForClient(queryContext.citations);
-          send({ type: 'token', token: OLLAMA_REASONING_STATUS });
+          send({ type: 'token', token: reasoningStatus() });
           send({
             type: 'meta',
             sources: clientCitations,

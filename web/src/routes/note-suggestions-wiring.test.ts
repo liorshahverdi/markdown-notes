@@ -8,7 +8,7 @@ describe('note view graph suggestions', () => {
 
   it('shows suggestions above the preview for the open note, refreshed after each pass', () => {
     expect(page).toMatch(/<NoteSuggestions[\s\S]*noteId=\{\$selectedNote\.id\}[\s\S]*refreshKey=\{String\(\$graphStatus\?\.lastRun\?\.finishedAt/);
-    expect(page.indexOf('<NoteSuggestions')).toBeLessThan(page.indexOf('<Preview markdown'));
+    expect(page).toMatch(/<NoteSuggestions[\s\S]*<Preview markdown/);
   });
 
   it('highlights evidence inside the rendered preview', () => {

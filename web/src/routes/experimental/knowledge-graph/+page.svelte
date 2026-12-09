@@ -480,7 +480,7 @@
       </button>
       {#if aiSettingsOpen}
         <div class="kg-fieldset">
-          <p class="label-meta">Laguna XS 2.1 · llama.cpp</p>
+          <p class="label-meta">{$ragConfig.model} · llama.cpp</p>
           <p class="kg-help-note">Configured on the hub. Used for implicit extraction, entity validation and skill generation. Retrieval uses keywords and graph evidence; no embedding model is called.</p>
         </div>
       {/if}

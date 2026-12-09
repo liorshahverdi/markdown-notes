@@ -5,6 +5,7 @@ import { triggerSummaryGeneration } from '$lib/server/noteSummarizer';
 import { indexNoteMemory, deleteNoteMemory } from '$lib/memory/localMemoryIndex';
 import { createHash } from 'crypto';
 import { enqueueGraphUpdate } from '$lib/server/graph/graphWorker';
+import { isEngramNoteId } from '$lib/server/engramSync';
 
 export const GET: RequestHandler = async ({ url, request, locals }) => {
   const userId = locals.user!.id;
@@ -17,6 +18,10 @@ export const GET: RequestHandler = async ({ url, request, locals }) => {
   }
 
   let allNotes = readNotes(userId);
+  const includeEngram = url.searchParams.get('includeEngram') === '1';
+  if (!includeEngram) {
+    allNotes = allNotes.filter((n) => !isEngramNoteId(n.id));
+  }
 
   // Sorting
   const sort = url.searchParams.get('sort') ?? 'dateModified';

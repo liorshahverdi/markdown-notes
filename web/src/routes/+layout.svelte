@@ -5,7 +5,7 @@
 	import SettingsPanel from '$lib/components/SettingsPanel.svelte';
 	import GraphStatusPill from '$lib/components/GraphStatusPill.svelte';
 	import { graphStatus, refreshGraphStatus } from '$lib/stores/graph';
-	import { ollamaStatus } from '$lib/stores/rag';
+	import { ollamaStatus, ragConfig } from '$lib/stores/rag';
 	import { chatOpen } from '$lib/stores/chat';
 	import { currentUser, logout } from '$lib/stores/user';
 	import { createWakeWordDetector } from '$lib/voice/wakeWordDetector';
@@ -50,6 +50,9 @@
 			const response = await fetch(`/api/llm/health${active}`, { signal: AbortSignal.timeout(5000) });
 			const body = response.ok ? await response.json() : null;
 			ollamaStatus.set(body?.ok === true ? 'connected' : 'disconnected');
+			if (typeof body?.model === 'string' && body.model.trim()) {
+				ragConfig.update((c) => (c.model === body.model ? c : { ...c, model: body.model }));
+			}
 			if (body?.lease) lease = body.lease;
 			if (leaseBusy) pollLease();
 		} catch {
@@ -253,9 +256,9 @@
 				</div>
 
 				<!-- Hub-owned llama.cpp status -->
-				<div class="status-pill" title="Laguna XS 2.1 via llama.cpp: {$ollamaStatus}">
+				<div class="status-pill" title="{$ragConfig.model} via llama.cpp: {$ollamaStatus}">
 					<span class="status-dot {ollamaStatusClass}"></span>
-					<span class="label-meta">Laguna XS · {ollamaStatusLabel}</span>
+					<span class="label-meta">{$ragConfig.model} · {ollamaStatusLabel}</span>
 					<button
 						type="button"
 						class="lease-button"

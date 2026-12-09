@@ -7,6 +7,7 @@
 		stopSync,
 		selectedNote,
 		selectedNoteId,
+		openNoteById,
 		updateNoteContent,
 		toggleShare,
 		viewingShared,
@@ -44,9 +45,10 @@
 	let setGhostText: ((text: string) => void) | null = null;
 	let clearGhostText: (() => void) | null = null;
 
-	// Is the current note read-only (shared from another user)?
+	// Is the current note read-only (shared from another user or synced from Engram)?
 	let isReadOnly = $derived(
-		$viewingShared && $selectedNote != null && $sharedNotes.some((n) => n.id === $selectedNote!.id)
+		($viewingShared && $selectedNote != null && $sharedNotes.some((n) => n.id === $selectedNote!.id)) ||
+		($selectedNote != null && $selectedNote.id.startsWith('engram:obs:'))
 	);
 
 	onMount(async () => {
@@ -293,12 +295,12 @@
 	{/if}
 
 	<!-- Content area (fills remaining space) -->
-	{#if $selectedNote}
-		<div class="flex h-full flex-1 min-w-0 overflow-hidden {isMobile ? 'flex-col' : ''}">
-			<!-- Editor pane -->
+	<div class="flex h-full flex-1 min-w-0 overflow-hidden {isMobile ? 'flex-col' : ''}">
+		{#if $selectedNote}
+			<!-- Editor / read-only note pane -->
 			<div
 				class="flex h-full flex-col overflow-hidden {isMobile ? 'min-h-[200px]' : 'min-w-[300px]'}"
-				style="flex: {isReadOnly ? 0 : editorFraction};"
+				style="flex: {isReadOnly && !$chatOpen ? 0 : editorFraction};"
 			>
 				<Toolbar
 					content={$selectedNote.content}
@@ -326,10 +328,14 @@
 						saveIssue={$saveIssue}
 						onRetry={retryPendingSaves}
 					/>
+				{:else if $chatOpen}
+					<div class="flex-1 overflow-auto" bind:this={previewEl}>
+						<Preview markdown={$selectedNote.content} />
+					</div>
 				{/if}
 			</div>
 
-			{#if !isReadOnly && !isMobile}
+			{#if (!isReadOnly || $chatOpen) && !isMobile}
 				<!-- Editor/Preview drag handle -->
 				<!-- svelte-ignore a11y_no_static_element_interactions -->
 				<div
@@ -338,32 +344,26 @@
 					onmousedown={() => onMouseDown('editor')}
 				></div>
 			{/if}
+		{/if}
 
-			<!-- Preview / Chat pane -->
-			<div
-				class="h-full overflow-auto {isMobile ? 'min-h-[200px]' : 'min-w-[300px]'}"
-				style="flex: {isReadOnly ? 1 : 1 - editorFraction};"
-			>
-				{#if $chatOpen}
-					<ChatPanel onSourceClick={(id) => selectedNoteId.set(id)} />
-				{:else}
-					{#if !isReadOnly}
-						<NoteSuggestions
-							noteId={$selectedNote.id}
-							refreshKey={String($graphStatus?.lastRun?.finishedAt ?? "")}
-							onHighlight={(quote) => highlightQuote(previewEl, quote)}
-						/>
-					{/if}
-					<div bind:this={previewEl}>
-						<Preview markdown={$selectedNote.content} />
-					</div>
-				{/if}
-			</div>
-		</div>
-	{:else}
-		<div class="flex-1 overflow-auto">
+		<!-- Preview / Chat / Empty pane (single persistent mount for ChatPanel) -->
+		<div
+			class="h-full overflow-auto {isMobile ? 'min-h-[200px]' : 'min-w-[300px]'}"
+			style="flex: {$selectedNote ? (isReadOnly && !$chatOpen ? 1 : 1 - editorFraction) : 1};"
+		>
 			{#if $chatOpen}
-				<ChatPanel onSourceClick={(id) => selectedNoteId.set(id)} />
+				<ChatPanel onSourceClick={(id) => void openNoteById(id)} />
+			{:else if $selectedNote}
+				{#if !isReadOnly}
+					<NoteSuggestions
+						noteId={$selectedNote.id}
+						refreshKey={String($graphStatus?.lastRun?.finishedAt ?? "")}
+						onHighlight={(quote) => highlightQuote(previewEl, quote)}
+					/>
+				{/if}
+				<div bind:this={previewEl}>
+					<Preview markdown={$selectedNote.content} />
+				</div>
 			{:else}
 				<div class="flex min-h-full flex-col items-center justify-center gap-6 px-6 py-8">
 					<EmptyState />
@@ -379,7 +379,7 @@
 				</div>
 			{/if}
 		</div>
-	{/if}
+	</div>
 </div>
 
 <style>

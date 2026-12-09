@@ -5,9 +5,23 @@ import { getDb } from '$lib/server/database';
 import { verifyApiToken } from '$lib/server/apiTokens';
 import { getRequiredApiScope, hasApiScope } from '$lib/server/apiScopes';
 import { startGraphScheduler } from '$lib/server/graph/graphWorker';
+import { startEngramSyncScheduler } from '$lib/server/engramSync';
+
+// Load local web/.env into process.env when present (never overwrites explicit shell env vars).
+if (!process.env.VITEST) {
+  try {
+    (process as unknown as { loadEnvFile?: () => void }).loadEnvFile?.();
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException)?.code !== 'ENOENT') {
+      console.warn('[env] Failed to load .env file', err);
+    }
+  }
+}
 
 // Background knowledge-graph enrichment (hourly by default; GRAPH_ENRICH_INTERVAL_MINUTES=0 disables).
 startGraphScheduler();
+// Background read-only Engram memory sync (opt-in via ENGRAM_SYNC_ENABLED=1).
+startEngramSyncScheduler();
 
 const PUBLIC_PATHS = ['/login', '/api/auth'];
 

@@ -2,6 +2,17 @@
   import { presentProposal } from '../graph/proposalPresenter';
   import type { GraphProposal } from '../graph/proposals';
   import { refreshGraphStatus } from '../stores/graph';
+  import { ragConfig } from '../stores/rag';
+
+  const COLLAPSED_STORAGE_KEY = 'markdown-notes:note-suggestions-collapsed';
+
+  function loadCollapsedPref(): boolean {
+    try {
+      return typeof localStorage !== 'undefined' && localStorage.getItem(COLLAPSED_STORAGE_KEY) === '1';
+    } catch {
+      return false;
+    }
+  }
 
   interface Props {
     noteId: string;
@@ -15,8 +26,21 @@
 
   let proposals = $state<GraphProposal[]>([]);
   let busyId = $state<string | null>(null);
+  let collapsed = $state(loadCollapsedPref());
   let expanded = $state(false);
   const COLLAPSED_COUNT = 6;
+
+  function toggleCollapsed() {
+    collapsed = !collapsed;
+    if (collapsed) onHighlight?.(null);
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(COLLAPSED_STORAGE_KEY, collapsed ? '1' : '0');
+      }
+    } catch {
+      // Ignore storage failures
+    }
+  }
 
   async function load(id: string) {
     try {
@@ -61,42 +85,54 @@
 
 {#if items.length > 0}
   <section class="note-suggestions" aria-label="Graph suggestions for this note">
-    <p class="note-suggestions__title">
-      Laguna · {items.length} {items.length === 1 ? 'suggestion' : 'suggestions'} for this note
-    </p>
-    <ul class="note-suggestions__list">
-      {#each visible as { proposal, view } (proposal.id)}
-        <li
-          class="note-suggestions__item"
-          onmouseenter={() => onHighlight?.(view.quote)}
-          onmouseleave={() => onHighlight?.(null)}
-          onfocusin={() => onHighlight?.(view.quote)}
-          onfocusout={() => onHighlight?.(null)}
-          title={proposal.description}
-        >
-          <span class="note-suggestions__label">{view.label}</span>
-          <span class="note-suggestions__detail">{view.detail}</span>
-          <button
-            type="button"
-            class="note-suggestions__action is-accept"
-            aria-label={`Approve ${view.label}`}
-            disabled={busyId === proposal.id}
-            onclick={() => decide(proposal, 'accept')}
-          >✓</button>
-          <button
-            type="button"
-            class="note-suggestions__action"
-            aria-label={`Reject ${view.label}`}
-            disabled={busyId === proposal.id}
-            onclick={() => decide(proposal, 'reject')}
-          >✕</button>
-        </li>
-      {/each}
-    </ul>
-    {#if items.length > COLLAPSED_COUNT}
-      <button type="button" class="note-suggestions__more" onclick={() => (expanded = !expanded)}>
-        {expanded ? 'Show fewer' : `Show all ${items.length}`}
+    <div class="note-suggestions__header" class:is-collapsed={collapsed}>
+      <p class="note-suggestions__title">
+        {$ragConfig.model || 'Model'} · {items.length} {items.length === 1 ? 'suggestion' : 'suggestions'} for this note
+      </p>
+      <button
+        type="button"
+        class="note-suggestions__toggle"
+        aria-expanded={!collapsed}
+        onclick={toggleCollapsed}
+      >
+        {collapsed ? 'Show' : 'Hide'}
       </button>
+    </div>
+    {#if !collapsed}
+      <ul class="note-suggestions__list">
+        {#each visible as { proposal, view } (proposal.id)}
+          <li
+            class="note-suggestions__item"
+            onmouseenter={() => onHighlight?.(view.quote)}
+            onmouseleave={() => onHighlight?.(null)}
+            onfocusin={() => onHighlight?.(view.quote)}
+            onfocusout={() => onHighlight?.(null)}
+            title={proposal.description}
+          >
+            <span class="note-suggestions__label">{view.label}</span>
+            <span class="note-suggestions__detail">{view.detail}</span>
+            <button
+              type="button"
+              class="note-suggestions__action is-accept"
+              aria-label={`Approve ${view.label}`}
+              disabled={busyId === proposal.id}
+              onclick={() => decide(proposal, 'accept')}
+            >✓</button>
+            <button
+              type="button"
+              class="note-suggestions__action"
+              aria-label={`Reject ${view.label}`}
+              disabled={busyId === proposal.id}
+              onclick={() => decide(proposal, 'reject')}
+            >✕</button>
+          </li>
+        {/each}
+      </ul>
+      {#if items.length > COLLAPSED_COUNT}
+        <button type="button" class="note-suggestions__more" onclick={() => (expanded = !expanded)}>
+          {expanded ? 'Show fewer' : `Show all ${items.length}`}
+        </button>
+      {/if}
     {/if}
   </section>
 {/if}
@@ -114,12 +150,37 @@
     background: var(--color-surface);
   }
 
-  .note-suggestions__title {
+  .note-suggestions__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
     margin: 0 0 6px;
+  }
+
+  .note-suggestions__header.is-collapsed {
+    margin-bottom: 0;
+  }
+
+  .note-suggestions__title {
+    margin: 0;
     font-size: 11px;
     letter-spacing: 0.04em;
     text-transform: uppercase;
     color: var(--color-text-secondary);
+  }
+
+  .note-suggestions__toggle {
+    border: 0;
+    padding: 0;
+    background: transparent;
+    font-size: 11px;
+    color: var(--color-text-secondary);
+    cursor: pointer;
+  }
+
+  .note-suggestions__toggle:hover {
+    color: var(--color-text);
   }
 
   .note-suggestions__list {

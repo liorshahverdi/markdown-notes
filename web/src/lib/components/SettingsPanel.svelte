@@ -22,7 +22,6 @@
 	let theme = $state<'system' | 'light' | 'dark'>('system');
 
 	// RAG settings
-	const backendModel = 'laguna-xs-2.1-q4_k_m';
 	let topK = $state(5);
 	let ollamaSettingsStatus = $state<'disconnected' | 'checking' | 'connected'>('disconnected');
 
@@ -87,8 +86,8 @@
 		};
 		localStorage.setItem('app-settings', JSON.stringify(settings));
 
-		// Update RAG config store
-		ragConfig.set({ ollamaUrl: '', model: backendModel, topK, embeddingModel: '' });
+		// Update RAG config store without clobbering server-reported model
+		ragConfig.update((c) => ({ ...c, ollamaUrl: '', topK, embeddingModel: '' }));
 
 		applyTheme();
 		applyFontSize();
@@ -256,7 +255,7 @@
 					<div class="space-y-6">
 						<div class="space-y-2 text-sm text-gray-700 dark:text-gray-300">
 							<p><strong>Backend:</strong> llama.cpp on the hub</p>
-							<p><strong>Model:</strong> Laguna XS 2.1</p>
+							<p><strong>Model:</strong> {$ragConfig.model}</p>
 							<p>Backend address, model and credentials are configured on the server, not this device.</p>
 							<p><strong>Retrieval:</strong> keywords and knowledge graph. Embedding inference is disabled.</p>
 						</div>

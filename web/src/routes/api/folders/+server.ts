@@ -2,10 +2,14 @@ import { json, error } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { readFolders, upsertFolder, deleteFolder } from '$lib/server/notesFile';
 import { enqueueGraphUpdate } from '$lib/server/graph/graphWorker';
+import { isEngramFolderId } from '$lib/server/engramSync';
 
-export const GET: RequestHandler = async ({ locals }) => {
+export const GET: RequestHandler = async ({ url, locals }) => {
   const userId = locals.user!.id;
-  const folders = readFolders(userId);
+  const includeEngram = url.searchParams.get('includeEngram') === '1';
+  const folders = includeEngram
+    ? readFolders(userId)
+    : readFolders(userId).filter((f) => !isEngramFolderId(f.id));
   return json({ folders });
 };
 

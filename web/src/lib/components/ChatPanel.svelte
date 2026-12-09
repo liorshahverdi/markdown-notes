@@ -50,10 +50,7 @@
 			|| normalized === 'Searching your notes and graph…'
 			|| normalized === 'Searching your notes and graph...'
 			|| normalized.startsWith('Still waiting for the chat stream to start')
-			|| normalized === 'I found relevant notes. Asking Ollama to reason over them…'
-			|| normalized === 'I found relevant notes. Asking Ollama to reason over them...'
-			|| normalized === 'I found relevant notes. Asking Laguna XS 2.1 to reason over them…'
-			|| normalized === 'I found relevant notes. Asking Laguna XS 2.1 to reason over them...';
+			|| /^I found relevant notes\. Asking .+ to reason over them(\u2026|\.\.\.)$/.test(normalized);
 	}
 
 	async function deleteTransientChatPlaceholders(records: ChatMessageRecord[]) {
@@ -91,18 +88,28 @@
 	/** Persist a single message to the global chat thread in IndexedDB. */
 	async function persistMessage(msg: Message) {
 		if (msg.role === 'assistant' && isTransientAssistantText(msg.text)) return;
-		const record: ChatMessageRecord = {
+		// Unwrap Svelte 5 $state proxies so IndexedDB structured clone never throws DataCloneError.
+		const plainSources = msg.sources
+			? (JSON.parse(JSON.stringify(msg.sources)) as Source[])
+			: undefined;
+		const plainCoverage =
+			msg.coverage !== undefined
+				? (JSON.parse(JSON.stringify(msg.coverage)) as ChatCoverage)
+				: undefined;
+		const record: ChatMessageRecord & { coverage?: ChatCoverage; usedRawFallback?: boolean } = {
 			id: uuidv4(),
 			noteId: GLOBAL_CHAT_NOTE_ID,
 			role: msg.role,
 			content: msg.text,
-			sources: msg.sources,
+			sources: plainSources,
+			...(plainCoverage !== undefined ? { coverage: plainCoverage } : {}),
+			...(msg.usedRawFallback !== undefined ? { usedRawFallback: msg.usedRawFallback } : {}),
 			timestamp: Date.now(),
 		};
 		try {
 			await db.chatMessages.put(record);
-		} catch {
-			// IndexedDB not available
+		} catch (err) {
+			console.warn('[ChatPanel] Failed to persist chat message', err);
 		}
 	}
 
